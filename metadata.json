@@ -1,0 +1,6 @@
+{
+  "name": "Cafe Buddy",
+  "description": "A QR-based matchmaking platform for gamers at cafes. Connect with fellow players, join lobbies, and coordinate gaming sessions in real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

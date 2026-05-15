@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cafe Buddy — Kiếm bạn chơi game</title>
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f0f1a;
+            --card-bg: #1a1a2e;
+            --accent: #7c3aed;
+            --accent-hover: #9061f9;
+            --text: #ffffff;
+            --text-dim: #94a3b8;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --border: #2d2d48;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); overflow-x: hidden; min-height: 100vh; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+        /* Generic UI Elements */
+        .btn {
+            background: var(--accent); color: white; border: none; padding: 12px 20px;
+            border-radius: 12px; cursor: pointer; font-weight: 600; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            text-decoration: none; font-size: 14px; position: relative; overflow: hidden;
+        }
+        .btn:hover { background: var(--accent-hover); transform: translateY(-2px); box-shadow: 0 4px 15px rgba(124, 58, 237, 0.4); }
+        .btn:active { transform: translateY(0); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+        
+        .btn-outline { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+        .btn-outline:hover { background: rgba(124, 58, 237, 0.1); }
+        
+        .btn-ghost { background: transparent; color: var(--text-dim); }
+        .btn-ghost:hover { color: white; background: rgba(255, 255, 255, 0.05); }
+
+        .btn-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid var(--danger); }
+        .btn-danger:hover { background: var(--danger); color: white; }
+
+        .input, .select {
+            background: #1e1e35; border: 1px solid var(--border); color: white;
+            padding: 12px 16px; border-radius: 12px; width: 100%; outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s; font-size: 14px;
+        }
+        .input:focus, .select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2); }
+        .input::placeholder { color: #4b5563; }
+
+        .badge { padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+        .badge-ready { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-watching { background: rgba(148, 163, 184, 0.1); color: var(--text-dim); border: 1px solid rgba(148, 163, 184, 0.2); }
+
+        /* Layout & Routing */
+        #app { max-width: 500px; margin: 0 auto; min-height: 100vh; position: relative; padding: 20px; padding-bottom: 100px; }
+        .view { display: none; }
+        .view.active { display: block; animation: viewEnter 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes viewEnter { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- HOME PAGE --- */
+        .hero { text-align: center; margin-bottom: 40px; padding-top: 20px; }
+        .hero h1 { font-size: 2.8rem; font-weight: 900; background: linear-gradient(135deg, #fff 0%, var(--accent) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px; }
+        
+        .qr-section { position: relative; margin-bottom: 40px; }
+        .qr-container { 
+            background: white; padding: 25px; border-radius: 24px; width: 250px; 
+            margin: 0 auto; position: relative; z-index: 10;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 0 1px rgba(124, 58, 237, 0.3);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .qr-glow {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 280px; height: 280px; background: var(--accent); filter: blur(60px);
+            opacity: 0.2; z-index: 1; border-radius: 50%;
+        }
+        
+        .stats-banner { 
+            background: rgba(124, 58, 237, 0.1); border: 1px solid rgba(124, 58, 237, 0.2);
+            padding: 12px; border-radius: 100px; text-align: center;
+            margin: 0 auto 30px; width: fit-content; font-size: 13px; font-weight: 500;
+        }
+        .dot-green { width: 8px; height: 8px; background: var(--success); border-radius: 50%; display: inline-block; margin-right: 8px; box-shadow: 0 0 8px var(--success); }
+
+        /* --- JOIN PAGE --- */
+        .avatar-label { font-size: 14px; font-weight: 600; margin-bottom: 15px; display: block; color: var(--text-dim); }
+        .avatar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 30px; max-height: 200px; overflow-y: auto; padding: 5px; }
+        .avatar-item { 
+            font-size: 24px; background: var(--card-bg); aspect-ratio: 1; 
+            display: flex; align-items: center; justify-content: center; 
+            border-radius: 14px; cursor: pointer; border: 2px solid transparent;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .avatar-item:hover { transform: scale(1.1); background: #252545; }
+        .avatar-item.selected { border-color: var(--accent); background: rgba(124, 58, 237, 0.15); transform: scale(1.15); box-shadow: 0 0 20px rgba(124, 58, 237, 0.3); }
+
+        .form-group { margin-bottom: 20px; }
+        .form-label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); margin-bottom: 8px; margin-left: 4px; }
+        
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; border-color: var(--danger) !important; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+
+        /* --- LOBBY PAGE --- */
+        .lobby-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 25px; }
+        .player-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .player-card { 
+            background: var(--card-bg); border-radius: 20px; padding: 20px; 
+            border: 1px solid var(--border); transition: all 0.3s;
+            display: flex; flex-direction: column; align-items: center; text-align: center;
+        }
+        .player-card.is-me { border-color: var(--accent); background: linear-gradient(180deg, #1a1a2e 0%, rgba(124, 58, 237, 0.05) 100%); }
+        .player-card:hover { transform: translateY(-5px); border-color: rgba(124, 58, 237, 0.5); }
+
+        .card-avatar { font-size: 48px; margin-bottom: 12px; filter: drop-shadow(0 5px 15px rgba(0,0,0,0.3)); }
+        .card-name { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
+        .card-game { font-size: 12px; color: var(--text-dim); margin-bottom: 12px; }
+
+        .profile-drawer { 
+            width: 100%; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border);
+            text-align: left; display: none; animation: slideDown 0.3s ease;
+        }
+        .player-card.expanded .profile-drawer { display: block; }
+        .stat-item { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; }
+        .stat-label { color: var(--text-dim); }
+        .badge-chip { background: #252545; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: bold; margin-right: 4px; }
+
+        /* Sticky Footer */
+        .lobby-toolbar { 
+            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(15, 15, 26, 0.95);
+            backdrop-filter: blur(10px); padding: 15px 20px; border-top: 1px solid var(--border);
+            display: flex; gap: 10px; max-width: 500px; margin: 0 auto; z-index: 100;
+        }
+
+        /* --- CHAT SYSTEM --- */
+        #chat-panel {
+            position: fixed; bottom: -500px; left: 0; right: 0; height: 450px;
+            background: #16162a; border-radius: 24px 24px 0 0; z-index: 200;
+            transition: bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            max-width: 500px; margin: 0 auto; display: flex; flex-direction: column;
+            border-top: 1px solid var(--accent);
+        }
+        #chat-panel.open { bottom: 0; }
+        .chat-tabs { display: flex; border-bottom: 1px solid var(--border); }
+        .chat-tab { flex: 1; padding: 12px; text-align: center; font-size: 12px; font-weight: 700; color: var(--text-dim); cursor: pointer; }
+        .chat-tab.active { color: var(--accent); border-bottom: 2px solid var(--accent); background: rgba(124, 58, 237, 0.05); }
+        
+        .chat-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+        .chat-bubble { max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 13px; position: relative; }
+        .chat-bubble.other { background: #252545; align-self: flex-start; border-bottom-left-radius: 4px; }
+        .chat-bubble.mine { background: var(--accent); align-self: flex-end; border-bottom-right-radius: 4px; }
+        .bubble-meta { font-size: 10px; opacity: 0.6; margin-bottom: 3px; display: block; font-weight: bold; }
+        .chat-time { font-size: 9px; opacity: 0.5; margin-top: 4px; text-align: right; display: block; }
+
+        .chat-input-bar { padding: 15px; border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: center; }
+
+        /* --- PLAYER LIST --- */
+        .filter-bar { display: flex; gap: 10px; margin-bottom: 20px; }
+        .player-row { 
+            background: var(--card-bg); padding: 15px; border-radius: 16px; 
+            display: flex; align-items: center; gap: 16px; border: 1px solid var(--border);
+            margin-bottom: 10px; transition: transform 0.2s;
+        }
+        .player-row:hover { transform: scale(1.02); border-color: rgba(124, 58, 237, 0.3); }
+        .row-avatar { font-size: 32px; background: #252545; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+
+        /* Modal Overlay */
+        .overlay { 
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85); 
+            display: none; align-items: center; justify-content: center; z-index: 500; padding: 20px;
+            backdrop-filter: blur(5px);
+        }
+        .modal { background: var(--card-bg); padding: 30px; border-radius: 24px; width: 100%; max-width: 420px; box-shadow: 0 25px 50px rgba(0,0,0,0.5); border: 1px solid var(--border); }
+        .modal-title { margin-bottom: 20px; font-size: 1.5rem; font-weight: 800; text-align: center; }
+
+        /* Toasts */
+        #toast-container { position: fixed; top: 25px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 320px; }
+        .toast { 
+            background: #2dd4bf; color: #000; padding: 14px 20px; border-radius: 12px; 
+            font-weight: 700; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); 
+            animation: toastPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        @keyframes toastPop { from { transform: translateY(-20px) scale(0.8); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+
+        /* Spinner */
+        .loader { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.1); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Utilities */
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .mb-2 { margin-bottom: 8px; }
+        .mb-4 { margin-bottom: 16px; }
+        .mt-4 { margin-top: 16px; }
+        .text-center { text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div id="app">
+        <!-- #home: QR & Discovery -->
+        <section id="home" class="view">
+            <div class="hero">
+                <h1>Cafe Buddy</h1>
+                <p style="color: var(--text-dim); font-size: 14px; font-weight: 500;">Kết nối game thủ – Ngay tại quán</p>
+            </div>
+            
+            <div class="qr-section">
+                <div class="qr-glow"></div>
+                <div class="qr-container" id="qrcode" title="Quét để tham gia"></div>
+            </div>
+            
+            <div class="stats-banner">
+                <span class="dot-green"></span>
+                <span id="online-counter">Đang có 12 người online tại quán này</span>
+            </div>
+
+            <div style="display: grid; gap: 12px;">
+                <button class="btn" style="padding: 16px; font-size: 16px;" onclick="openModal('modal-create-room')">🎮 Tạo phòng chơi ngay</button>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <a href="#players" class="btn btn-outline" style="height: 54px;">📋 Danh sách</a>
+                    <button class="btn btn-outline" style="height: 54px;" onclick="copyInviteLink()">🔗 Link mời</button>
+                </div>
+                <button class="btn btn-ghost" onclick="openModal('modal-pick-cafe')">
+                    📍 Tại: <strong id="current-cafe-name" style="color:white; margin-left:5px;">Highlands Coffee</strong>
+                </button>
+                <button class="btn btn-ghost" style="font-size: 12px;" onclick="openModal('modal-download-qr')">⬇️ Tải bộ QR Check-in</button>
+            </div>
+        </section>
+
+        <!-- #join: Profile Setup -->
+        <section id="join" class="view">
+            <div class="mb-4">
+                <h2 style="font-size: 24px; font-weight: 900;">Xin chào! 👋</h2>
+                <p style="color: var(--text-dim); font-size: 14px;">Bạn đang tại <span id="join-cafe-name" style="color:var(--accent); font-weight:800;">...</span></p>
+            </div>
+            
+            <div class="form-group">
+                <span class="avatar-label">Chọn Avatar của bạn</span>
+                <div class="avatar-grid" id="avatar-picker"></div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Nickname của bạn</label>
+                <input type="text" id="join-nickname" class="input" placeholder="Vd: HighSkillGamer..." autocomplete="off">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Tựa game ưu tiên</label>
+                <select id="join-game" class="select">
+                    <option value="VALORANT">VALORANT</option>
+                    <option value="League of Legends">League of Legends</option>
+                    <option value="Liên Quân Mobile">Liên Quân Mobile</option>
+                    <option value="Chess">Chess</option>
+                    <option value="Among Us">Among Us</option>
+                    <option value="PUBG Mobile">PUBG Mobile</option>
+                    <option value="Tự chọn">Tự chọn khác</option>
+                </select>
+            </div>
+
+            <div class="mb-4" style="background: #1e1e35; padding: 16px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border);">
+                <div>
+                    <strong style="display:block; font-size: 14px;">Trạng thái sẵn sàng</strong>
+                    <span id="status-text" style="font-size: 12px; color: var(--success);">Sẵn sàng chơi ngay</span>
+                </div>
+                <label style="position: relative; width: 50px; height: 26px; cursor: pointer;">
+                    <input type="checkbox" id="join-status" checked style="opacity: 0; width: 0; height: 0;">
+                    <span style="position: absolute; inset: 0; background: #3f3f6e; border-radius: 30px; transition: .4s;">
+                        <span id="toggle-circle" style="position: absolute; height: 20px; width: 20px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: .4s; transform: translateX(24px);"></span>
+                    </span>
+                </label>
+            </div>
+
+            <button class="btn" style="width: 100%; padding: 18px; font-size: 16px; margin-top: 10px;" onclick="handleJoin()">✅ Vào sảnh chờ ngay</button>
+            <a href="#home" class="btn btn-ghost" style="width: 100%; margin-top: 10px;">← Quay lại trang chủ</a>
+        </section>
+
+        <!-- #lobby: Main Interaction -->
+        <section id="lobby" class="view">
+            <div class="lobby-header">
+                <div>
+                    <h2 id="lobby-cafe-name" style="font-size: 18px; font-weight: 800;">Lobby</h2>
+                    <p style="font-size: 12px; color: var(--text-dim);">Tìm đồng đội quanh bạn</p>
+                </div>
+                <div style="background: rgba(16, 185, 129, 0.1); padding: 5px 12px; border-radius: 100px;">
+                    <span class="dot-green"></span>
+                    <span id="lobby-online-count" style="font-size: 11px; font-weight: 700; color: var(--success);">0 ONLINE</span>
+                </div>
+            </div>
+
+            <div class="player-grid" id="lobby-players">
+                <!-- Injected via JS -->
+            </div>
+
+            <div class="lobby-toolbar">
+                <button class="btn btn-outline" style="flex: 1.5; height: 50px;" onclick="toggleChat()">
+                    💬 Chat <span id="msg-badge" style="background:var(--danger); color:white; font-size:9px; padding:2px 5px; border-radius:10px; margin-left:5px; display:none;">3</span>
+                </button>
+                <button class="btn btn-outline" id="refresh-btn" style="flex: 1; height: 50px;" onclick="refreshLobby()">🔄 Tải lại</button>
+                <button class="btn" id="ready-toggle-btn" style="flex: 1.5; height: 50px;" onclick="toggleLobbyReady()">📢 Sẵn sàng</button>
+                <button class="btn btn-danger" style="width: 50px; height: 50px; padding: 0;" onclick="exitLobby()" title="Rời phòng">🚪</button>
+            </div>
+        </section>
+
+        <!-- #players: Full List & Filtering -->
+        <section id="players" class="view">
+            <div class="flex-between mb-4">
+                <h2>Cộng đồng quán</h2>
+                <a href="#lobby" class="btn btn-ghost btn-sm" id="back-to-lobby-btn" style="display:none;">← Lobby</a>
+            </div>
+            
+            <div class="filter-bar">
+                <div style="flex: 1; position: relative;">
+                    <input type="text" id="player-search" class="input" placeholder="Tìm tên hoặc game...">
+                </div>
+                <button class="btn btn-outline" style="width: 46px; padding: 0;" onclick="showToast('Tính năng lọc đang phát triển!')">🔍</button>
+            </div>
+            
+            <div id="players-list-content">
+                <!-- Injected via JS -->
+            </div>
+        </section>
+    </div>
+
+    <!-- MODALS -->
+    <div id="modal-overlay" class="overlay" onclick="closeModal(event)">
+        <!-- Pick Cafe -->
+        <div id="modal-pick-cafe" class="modal" onclick="event.stopPropagation()">
+            <h3 class="modal-title">Chọn quán của bạn</h3>
+            <div id="cafe-list" style="display: grid; gap: 10px;">
+                <!-- Cafes injected here -->
+            </div>
+            <div class="mt-4">
+                <button class="btn btn-ghost" style="width:100%" onclick="showToast('Dành cho chủ quán: Vui lòng nhắn Fanpage để đăng ký!')">🏪 Đã là chủ quán?</button>
+            </div>
+        </div>
+
+        <!-- Create Room -->
+        <div id="modal-create-room" class="modal" onclick="event.stopPropagation()">
+            <h3 class="modal-title">Tạo phòng chơi mới</h3>
+            <div style="display:grid; gap: 15px;">
+                <div class="form-group">
+                    <label class="form-label">Tên phòng</label>
+                    <input type="text" id="room-name" placeholder="Auto-generate nếu trống..." class="input">
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div>
+                        <label class="form-label">Loại phòng</label>
+                        <select class="select" id="room-type" onchange="toggleRoomPass()">
+                            <option value="public">Công khai</option>
+                            <option value="private">Riêng tư</option>
+                            <option value="team">Theo team</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">Số người max: <span id="max-p-val">5</span></label>
+                        <input type="range" min="2" max="10" value="5" class="input" style="padding:0" oninput="document.getElementById('max-p-val').innerText = this.value">
+                    </div>
+                </div>
+                <div id="room-pass-container" style="display:none">
+                    <label class="form-label">Mật khẩu phòng</label>
+                    <input type="password" placeholder="Nhập pass..." class="input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Game</label>
+                    <select class="select">
+                        <option>VALORANT</option>
+                        <option>League of Legends</option>
+                        <option>Chess</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Thời gian tự hủy</label>
+                    <select class="select">
+                        <option>30 phút</option>
+                        <option>1 tiếng</option>
+                        <option>Sau sảnh vắng</option>
+                    </select>
+                </div>
+                <div style="display:flex; gap:10px">
+                    <button class="btn" style="flex:2" onclick="confirmCreateRoom()">Tạo ngay</button>
+                    <button class="btn btn-outline" style="flex:1" onclick="closeModal()">Hủy</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Download QR -->
+        <div id="modal-download-qr" class="modal" onclick="event.stopPropagation()">
+            <h3 class="modal-title">Tải mã QR Check-in</h3>
+            <p style="color: var(--text-dim); font-size: 12px; margin-bottom: 20px; text-align: center;">Dành cho chủ quán hoặc người tổ chức để in và dán tại bàn.</p>
+            <div style="display:grid; gap: 10px;">
+                <button class="btn" onclick="downloadQR('png')">🖼️ Lưu ảnh PNG (HD)</button>
+                <button class="btn btn-outline" onclick="window.print()">🖨️ In mã QR ngay</button>
+                <button class="btn btn-ghost" onclick="closeModal()">Đóng</button>
+            </div>
+        </div>
+
+        <!-- Player Profile / Report -->
+        <div id="modal-player-action" class="modal" onclick="event.stopPropagation()">
+            <h3 class="modal-title" id="action-target-name">...</h3>
+            <div id="action-content" style="display:grid; gap: 12px;">
+                <button class="btn" onclick="confirmInvite()">🎮 Gửi lời mời chơi Game</button>
+                <button class="btn btn-outline" onclick="showToast('Tính năng xem Profile chi tiết sắp ra mắt!')">👤 Xem Thành tích</button>
+                <button class="btn btn-danger" onclick="reportUser()">🚩 Báo cáo hành vi</button>
+                <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CHAT PANEL -->
+    <div id="chat-panel">
+        <div class="chat-tabs">
+            <div class="chat-tab active" onclick="switchChatTab(this, 'all')">Tất cả</div>
+            <div class="chat-tab" onclick="switchChatTab(this, 'game')">Cùng Game</div>
+            <div class="chat-tab" onclick="switchChatTab(this, 'msg')">Tin nhắn</div>
+        </div>
+        <div class="chat-body" id="chat-messages">
+            <!-- Messages go here -->
+        </div>
+        <div class="chat-input-bar">
+            <button class="btn btn-ghost" style="width: 40px; padding:0" onclick="showToast('Stickers sắp có!')">😀</button>
+            <input type="text" id="chat-input" class="input" placeholder="Nhập tin nhắn..." autocomplete="off">
+            <button class="btn" style="width: 60px; padding:0" onclick="sendChatMessage()">Gửi</button>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <!-- CONFETTI CANVAS (Hidden) -->
+    <canvas id="confetti-canvas" style="position:fixed; inset:0; pointer-events:none; z-index:1000;"></canvas>
+
+    <script>
+        // --- CONSTANTS & HELPERS ---
+        const AVATARS = ['🎮', '🕹️', '⚔️', '🏆', '🎯', '🌟', '👾', '🚀', '🔥', '💎', '👑', '🤖', '💀', '🍀', '🍕', '🐱', '🦊', '🐼', '🐉', '⚡', '👻', '🎸', '⚽', '🏀'];
+        const CAFES = [
+            { id: 1, name: "Highlands Coffee", online: 12 },
+            { id: 2, name: "The Coffee House", online: 8 },
+            { id: 3, name: "Phúc Long Tea", online: 15 },
+            { id: 4, name: "Katinat Saigon", online: 22 },
+            { id: 5, name: "Starbucks Mall", online: 6 }
+        ];
+        const BOT_NAMES = ["Hải Gamer", "Linh Pro", "Minh Gà", "Quân Valorant", "Thảo Vy 9x", "Sơn Tùng M-TP", "Jack 5Mil", "Đen Vâu"];
+        const GAMES = ["VALORANT", "League of Legends", "Liên Quân Mobile", "Chess", "Among Us", "PUBG Mobile"];
+
+        // --- CORE STATE ---
+        window.appState = {
+            cafeName: localStorage.getItem('cb_cafe_v2') || "Highlands Coffee",
+            currentUser: JSON.parse(localStorage.getItem('cb_user_v2')) || null,
+            players: [],
+            chatHistory: [
+                { id: 1, sender: "Hải Gamer", msg: "Ai chơi Valorant không nhể? Đang thiếu lane.", time: "10:05", mine: false },
+                { id: 2, sender: "Linh Pro", msg: "Lobby tầng 2 nha mọi người.", time: "10:08", mine: false },
+                { id: 3, sender: "Admin", msg: "Chào mừng bạn đến với Cafe Buddy! Chơi game văn minh nhé.", time: "10:10", mine: false }
+            ],
+            onlineCount: 0,
+            activeTab: 'all'
+        };
+
+        // --- ROUTER ---
+        function handleRouting() {
+            const hash = window.location.hash || '#home';
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            
+            const view = document.querySelector(hash);
+            if (view) view.classList.add('active');
+
+            // Logic cleanup per route
+            closeModal();
+            closeChat();
+
+            if (hash === '#home') renderHome();
+            if (hash === '#join') renderJoin();
+            if (hash === '#lobby') renderLobby();
+            if (hash === '#players') renderPlayers();
+        }
+
+        window.addEventListener('hashchange', handleRouting);
+        window.addEventListener('load', () => {
+            handleRouting();
+            updateOnlineCount();
+            setInterval(updateOnlineCount, 15000);
+        });
+
+        // --- VIEW RENDERERS ---
+
+        function renderHome() {
+            appState.cafeName = localStorage.getItem('cb_cafe_v2') || "Highlands Coffee";
+            document.getElementById('current-cafe-name').innerText = appState.cafeName;
+            
+            const qrBox = document.getElementById('qrcode');
+            qrBox.innerHTML = "";
+            new QRCode(qrBox, {
+                text: window.location.origin + window.location.pathname + "#join",
+                width: 200,
+                height: 200,
+                colorDark : "#000000",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+        }
+
+        function renderJoin() {
+            document.getElementById('join-cafe-name').innerText = appState.cafeName;
+            
+            const picker = document.getElementById('avatar-picker');
+            picker.innerHTML = "";
+            let selectedAvatar = appState.currentUser?.avatar || AVATARS[0];
+
+            AVATARS.forEach(emoji => {
+                const item = document.createElement('div');
+                item.className = 'avatar-item' + (emoji === selectedAvatar ? ' selected' : '');
+                item.innerText = emoji;
+                item.onclick = () => {
+                    document.querySelectorAll('.avatar-item').forEach(i => i.classList.remove('selected'));
+                    item.classList.add('selected');
+                };
+                picker.appendChild(item);
+            });
+
+            const nickInput = document.getElementById('join-nickname');
+            if (appState.currentUser) nickInput.value = appState.currentUser.name;
+
+            // Status toggle logic
+            const statusToggle = document.getElementById('join-status');
+            const statusText = document.getElementById('status-text');
+            const toggleCircle = document.getElementById('toggle-circle');
+
+            statusToggle.onchange = () => {
+                if (statusToggle.checked) {
+                    statusText.innerText = "Sẵn sàng chơi ngay";
+                    statusText.style.color = "var(--success)";
+                    toggleCircle.style.transform = "translateX(24px)";
+                } else {
+                    statusText.innerText = "Đang xem thôi (AFK)";
+                    statusText.style.color = "var(--text-dim)";
+                    toggleCircle.style.transform = "translateX(0)";
+                }
+            };
+        }
+
+        function renderLobby() {
+            if (!appState.currentUser) {
+                window.location.hash = "#join";
+                return;
+            }
+
+            document.getElementById('lobby-cafe-name').innerText = appState.cafeName;
+            document.getElementById('lobby-online-count').innerText = appState.onlineCount + " ONLINE";
+            
+            if (appState.players.length === 0) generateBots();
+
+            const grid = document.getElementById('lobby-players');
+            grid.innerHTML = "";
+
+            // Add ME
+            grid.appendChild(createPlayerCard(appState.currentUser, true));
+
+            // Add Bot Players
+            appState.players.forEach((p, idx) => {
+                grid.appendChild(createPlayerCard(p));
+            });
+        }
+
+        function renderPlayers() {
+            const list = document.getElementById('players-list-content');
+            const query = document.getElementById('player-search').value.toLowerCase();
+            const lobbyBtn = document.getElementById('back-to-lobby-btn');
+
+            lobbyBtn.style.display = appState.currentUser ? 'block' : 'none';
+
+            if (appState.players.length === 0) generateBots();
+
+            const filtered = appState.players.filter(p => 
+                p.name.toLowerCase().includes(query) || p.game.toLowerCase().includes(query)
+            );
+
+            list.innerHTML = "";
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="text-center mt-4">
+                    <p style="color:var(--text-dim)">Chưa có ai khác online...</p>
+                    <button class="btn btn-ghost" onclick="copyInviteLink()">🔥 Mời bạn bè tham gia</button>
+                </div>`;
+                return;
+            }
+
+            filtered.forEach(p => {
+                const row = document.createElement('div');
+                row.className = 'player-row';
+                row.innerHTML = `
+                    <div class="row-avatar">${p.avatar}</div>
+                    <div style="flex:1">
+                        <div style="font-weight:800">${p.name}</div>
+                        <div style="font-size:12px; color:var(--text-dim)">${p.game}</div>
+                    </div>
+                    <div>
+                        <span class="badge ${p.status === 'Ready' ? 'badge-ready' : 'badge-watching'}">${p.status === 'Ready' ? 'Rdy' : 'AFK'}</span>
+                    </div>
+                    <button class="btn btn-outline btn-sm" onclick="sendQuickInvite('${p.name}')">Mời</button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        document.getElementById('player-search').oninput = renderPlayers;
+
+        // --- INTERACTIONS ---
+
+        function toggleRoomPass() {
+            const type = document.getElementById('room-type').value;
+            const container = document.getElementById('room-pass-container');
+            container.style.display = type === 'private' ? 'block' : 'none';
+        }
+
+        function handleJoin() {
+            const nickInput = document.getElementById('join-nickname');
+            const nick = nickInput.value.trim();
+            const avatar = document.querySelector('.avatar-item.selected').innerText;
+            const game = document.getElementById('join-game').value;
+            const ready = document.getElementById('join-status').checked;
+
+            if (nick.length < 2) {
+                nickInput.classList.add('shake');
+                showToast("Tên hiệu phải từ 2 ký tự!", "danger");
+                setTimeout(() => nickInput.classList.remove('shake'), 400);
+                return;
+            }
+
+            // Simulated duplication check
+            if (nick.toLowerCase() === 'admin' || nick.toLowerCase() === 'admin123') {
+                nickInput.classList.add('shake');
+                showToast("Tên này đã có người dùng. Thử '" + nick + " " + Math.floor(Math.random()*100) + "' nhé!", "danger");
+                setTimeout(() => nickInput.classList.remove('shake'), 400);
+                return;
+            }
+
+            appState.currentUser = {
+                name: nick,
+                avatar: avatar,
+                game: game,
+                status: ready ? 'Ready' : 'Watching',
+                joinTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+
+            localStorage.setItem('cb_user_v2', JSON.stringify(appState.currentUser));
+            
+            // Celebration effect
+            showConfetti();
+            showToast("Đã vào phòng!");
+            
+            setTimeout(() => {
+                window.location.hash = "#lobby";
+            }, 500);
+        }
+
+        function createPlayerCard(p, isMe = false) {
+            const card = document.createElement('div');
+            card.className = `player-card ${isMe ? 'is-me' : ''}`;
+            const statusLabel = p.status === 'Ready' ? 'Sẵn sàng' : 'Đang xem';
+            const statusClass = p.status === 'Ready' ? 'badge-ready' : 'badge-watching';
+
+            card.innerHTML = `
+                <div class="card-avatar">${p.avatar}</div>
+                <div class="card-name">${p.name} ${isMe ? '<span style="color:var(--accent); font-size:10px"> (BẠN)</span>' : ''}</div>
+                <div class="card-game">${p.game}</div>
+                <div class="badge ${statusClass}">${statusLabel}</div>
+                
+                ${!isMe ? `<button class="btn btn-outline" style="width:100%; margin-top:15px; font-size:11px; padding:8px" onclick="inviteFromCard('${p.name}')">Mời chơi</button>` : ''}
+                
+                <button class="btn btn-ghost" style="width:100%; font-size:10px; padding:6px" onclick="this.parentElement.classList.toggle('expanded')">
+                    ${isMe ? 'Quản lý Profile' : 'Xem Profile'}
+                </button>
+                
+                <div class="profile-drawer">
+                    <div class="stat-item"><span class="stat-label">Tham gia lúc</span><span>${p.joinTime || 'Vừa xong'}</span></div>
+                    <div class="stat-item"><span class="stat-label">Win rate</span><span>${Math.floor(Math.random()*40 + 50)}%</span></div>
+                    <div class="stat-item">
+                        <span class="stat-label">Huy hiệu</span>
+                        <div>
+                            <span class="badge-chip">Tân binh</span>
+                            <span class="badge-chip">Thân thiện</span>
+                        </div>
+                    </div>
+                    ${!isMe ? `<button class="btn btn-danger" style="width:100%; font-size:9px; margin-top:10px; padding:5px" onclick="reportUser()">🚩 Báo cáo</button>` : ''}
+                </div>
+            `;
+            return card;
+        }
+
+        function refreshLobby() {
+            const btn = document.getElementById('refresh-btn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<div class="loader"></div>`;
+            btn.disabled = true;
+
+            setTimeout(() => {
+                generateBots();
+                renderLobby();
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                showToast("Đã làm mới danh sách!");
+            }, 600);
+        }
+
+        function toggleLobbyReady() {
+            if (!appState.currentUser) return;
+            const btn = document.getElementById('ready-toggle-btn');
+            
+            if (appState.currentUser.status === 'Ready') {
+                appState.currentUser.status = 'Watching';
+                btn.innerText = "💤 AFK/Xem";
+                btn.classList.add('btn-outline');
+                showToast("Đã đổi sang AFK");
+            } else {
+                appState.currentUser.status = 'Ready';
+                btn.innerText = "📢 Sẵn sàng";
+                btn.classList.remove('btn-outline');
+                showToast("Đã sẵn sàng chiến!");
+            }
+            renderLobby();
+        }
+
+        function inviteFromCard(name) {
+            document.getElementById('action-target-name').innerText = "Với " + name;
+            openModal('modal-player-action');
+        }
+
+        function confirmInvite() {
+            showToast("Đã gửi lời mời! Chờ đối phương xác nhận.");
+            closeModal();
+        }
+
+        function reportUser() {
+            if (confirm("Bạn muốn báo cáo người dùng này vì vi phạm quy tắc cộng đồng?")) {
+                showToast("Đã gửi báo cáo cho quản trị viên.");
+                closeModal();
+            }
+        }
+
+        function exitLobby() {
+            if (confirm("Bạn có chắc chắn muốn rời sảnh chờ?")) {
+                window.location.hash = "#home";
+            }
+        }
+
+        // --- CHAT LOGIC ---
+
+        function toggleChat() {
+            const panel = document.getElementById('chat-panel');
+            panel.classList.toggle('open');
+            if (panel.classList.contains('open')) {
+                renderChat();
+                document.getElementById('msg-badge').style.display = 'none';
+            }
+        }
+
+        function closeChat() {
+            document.getElementById('chat-panel').classList.remove('open');
+        }
+
+        function renderChat() {
+            const container = document.getElementById('chat-messages');
+            container.innerHTML = "";
+            appState.chatHistory.forEach(c => {
+                const bubble = document.createElement('div');
+                bubble.className = `chat-bubble ${c.mine ? 'mine' : 'other'}`;
+                bubble.innerHTML = `
+                    <span class="bubble-meta">${c.sender}</span>
+                    ${c.msg}
+                    <span class="chat-time">${c.time}</span>
+                `;
+                container.appendChild(bubble);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const val = input.value.trim();
+            if (!val) return;
+
+            const newMsg = {
+                id: Date.now(),
+                sender: appState.currentUser?.name || "Tôi",
+                msg: val,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                mine: true
+            };
+
+            appState.chatHistory.push(newMsg);
+            renderChat();
+            input.value = "";
+
+            // Bot response simulation
+            setTimeout(() => {
+                const botMsg = {
+                    id: Date.now() + 1,
+                    sender: appState.players[0].name,
+                    msg: "Ok nha! Lát game xong mình mời.",
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    mine: false
+                };
+                appState.chatHistory.push(botMsg);
+                if (document.getElementById('chat-panel').classList.contains('open')) {
+                    renderChat();
+                } else {
+                    const badge = document.getElementById('msg-badge');
+                    badge.style.display = 'inline';
+                    badge.innerText = parseInt(badge.innerText || "0") + 1;
+                }
+            }, 1500);
+        }
+
+        document.getElementById('chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatMessage(); };
+
+        function switchChatTab(el, type) {
+            document.querySelectorAll('.chat-tab').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            appState.activeTab = type;
+            showToast("Chuyển sang kênh: " + el.innerText);
+        }
+
+        // --- UTILS & DATA GENERATION ---
+
+        function generateBots() {
+            const count = Math.floor(Math.random() * 6) + 4;
+            appState.players = Array.from({length: count}, (_, i) => ({
+                id: i + 100,
+                name: BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)] + " " + (Math.floor(Math.random()*90)+10),
+                avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
+                game: GAMES[Math.floor(Math.random() * GAMES.length)],
+                status: Math.random() > 0.4 ? 'Ready' : 'Watching',
+                joinTime: (Math.floor(Math.random()*30)+1) + " phút trước"
+            }));
+        }
+
+        function updateOnlineCount() {
+            appState.onlineCount = Math.floor(Math.random() * 15) + 10;
+            const el = document.getElementById('online-counter');
+            if (el) el.innerText = `Đang có ${appState.onlineCount} người online tại quán này`;
+            const lobbyEl = document.getElementById('lobby-online-count');
+            if (lobbyEl) lobbyEl.innerText = appState.onlineCount + " ONLINE";
+        }
+
+        function openModal(id) {
+            document.getElementById('modal-overlay').style.display = 'flex';
+            document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+            document.getElementById(id).style.display = 'block';
+
+            if (id === 'modal-pick-cafe') {
+                const list = document.getElementById('cafe-list');
+                list.innerHTML = "";
+                CAFES.forEach(c => {
+                    const btn = document.createElement('button');
+                    btn.className = "btn btn-outline mb-2";
+                    btn.style.width = "100%";
+                    btn.innerHTML = `<span>${c.name}</span> <span style="font-size:10px; opacity:0.6">${c.online} online</span>`;
+                    btn.onclick = () => {
+                        appState.cafeName = c.name;
+                        localStorage.setItem('cb_cafe_v2', c.name);
+                        showToast("Đã chuyển sang " + c.name);
+                        closeModal();
+                        renderHome();
+                    };
+                    list.appendChild(btn);
+                });
+            }
+        }
+
+        function closeModal(e) {
+            if (e && e.target !== document.getElementById('modal-overlay')) return;
+            document.getElementById('modal-overlay').style.display = 'none';
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            if (type === 'danger') toast.style.background = 'var(--danger)';
+            if (type === 'success') toast.style.background = 'var(--success)';
+            toast.innerText = msg;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        function copyInviteLink() {
+            const url = window.location.origin + window.location.pathname + "#join";
+            navigator.clipboard.writeText(url).then(() => {
+                showToast("Đã sao chép link mời!", "success");
+            }).catch(() => {
+                showToast("Không thể sao chép. Hãy tự paste link!", "danger");
+            });
+        }
+
+        function sendQuickInvite(name) {
+            showToast("Đã mời " + name + " chơi cùng!", "success");
+        }
+
+        function confirmCreateRoom() {
+            const name = document.getElementById('room-name').value;
+            showToast("Phòng '" + (name || 'Sảnh chung') + "' đã được tạo!", "success");
+            closeModal();
+            window.location.hash = "#lobby";
+        }
+
+        function downloadQR(format) {
+            const canvas = document.querySelector('#qrcode canvas');
+            if (!canvas) {
+                showToast("Lỗi: QR chưa được tạo!", "danger");
+                return;
+            }
+            const link = document.createElement('a');
+            link.download = `cafe-buddy-checkin.${format}`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+            showToast("Đang tải mã QR...");
+        }
+
+        // Confetti Effect
+        function showConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            let particles = [];
+            for (let i = 0; i < 50; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: -10,
+                    size: Math.random() * 6 + 4,
+                    color: `hsl(${Math.random() * 360}, 70%, 50%)`,
+                    speedY: Math.random() * 4 + 2,
+                    speedX: Math.random() * 2 - 1
+                });
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(p.x, p.y, p.size, p.size);
+                });
+                particles = particles.filter(p => p.y < canvas.height);
+                if (particles.length > 0) requestAnimationFrame(animate);
+            }
+            animate();
+        }
+    </script>
+</body>
+</html>
